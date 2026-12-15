@@ -132,6 +132,25 @@
     return n;
   }
 
+  /* ---------- En cada conexión: lo marcado aquí que sea más nuevo que la base se conserva ----------
+     (por ejemplo, cambios hechos sin señal o mientras la app no estaba conectada) */
+  function mergeNewer(remote, local) {
+    const key = (cr, pid, sub, titulo) => `${cr}|${pid}|${sub || ''}|${norm(titulo)}`;
+    const byId = new Map(), byKey = new Map();
+    remote.forEach(t => t.plataformas.forEach(p => p.tasks.forEach(k => { byId.set(k.id, k); byKey.set(key(t.cr, p.pid, k.sub, k.titulo), k); })));
+    let n = 0;
+    for (const lt of local) for (const lp of lt.plataformas) for (const lk of lp.tasks) {
+      const rk = byId.get(lk.id) || byKey.get(key(lt.cr, lp.pid, lk.sub, lk.titulo));
+      if (!rk) continue;
+      if ((lk.actualizado || 0) > (rk.actualizado || 0) + 1000 && lk.estado !== rk.estado) { rk.estado = lk.estado; rk.actualizado = lk.actualizado; n++; }
+      const ids = new Set(rk.historial.map(h => h.id));
+      lk.historial.forEach(h => { if (h.id && !ids.has(h.id) && (h.fecha || 0) > (rk.actualizado || 0) - 864e5 * 30) { rk.historial.push(h); n++; } });
+      rk.historial.sort((a, b) => a.fecha - b.fecha);
+      if (lk.imagenes.length) rk.imagenes = [...new Set([...rk.imagenes, ...lk.imagenes])];
+    }
+    return n;
+  }
+
   /* ---------- Subir cambios ---------- */
   async function push() {
     if (!ready || !db) return;
@@ -267,8 +286,11 @@
     }
     return out;
   }
+  let started = false;
   async function start() {
+    if (started) return;
     if (!window.supabase?.createClient) { setEstado('local'); return; }
+    started = true;
     setEstado('conectando');
     db = window.supabase.createClient(CFG.url, CFG.key, { auth: { persistSession: false }, realtime: { params: { eventsPerSecond: 20 } } });
     try {
@@ -284,6 +306,7 @@
         merged = mergeLocal(S.tiendas, local);
         try { localStorage.setItem(MERGED_KEY, '1'); } catch { /* sin almacenamiento */ }
       }
+      else merged = mergeNewer(S.tiendas, local);
       S.tiendas.forEach(normalizeStore);
       ready = true;
       await DB.set('kv', 'state', S).catch(() => {});
@@ -301,6 +324,7 @@
     } catch (e) {
       setEstado(navigator.onLine ? 'error' : 'sin-conexion', e);
       // Sin la base, la app sigue funcionando con lo de este equipo y reintenta después
+      started = false;
       setTimeout(() => { if (!ready) start(); }, 20000);
     }
   }
@@ -320,4 +344,6 @@
   }
 
   window.APSync = { start, push, refresh, get estado() { return estado; } };
+  // Si la app terminó de arrancar antes de que cargara este archivo, conectar ya
+  if (typeof ui !== 'undefined' && ui.booted) start();
 })();

@@ -637,8 +637,14 @@ const monthName = (ym, year = true) => { const [y, m] = ym.split('-').map(Number
 
 /* ---------- Inicio: filtros de plaza y mes ---------- */
 const MES_CORTO = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+/* Mes que se muestra al abrir: el actual si tiene aperturas; si no, el siguiente que tenga */
+function defaultMonth() {
+  const hoy = monthKey(todayISO());
+  const meses = [...new Set(S.tiendas.map(t => monthKey(t.apertura)).filter(Boolean))].sort();
+  return meses.includes(hoy) ? hoy : (meses.find(m => m > hoy) || '');
+}
 function homeFilters() {
-  const mes = ui.homeMonth === 'all' ? '' : (ui.homeMonth || monthKey(todayISO()));
+  const mes = ui.homeMonth === 'all' ? '' : (ui.homeMonth || defaultMonth());
   return { mes, plaza: ui.plaza || '', q: norm(ui.q) };
 }
 const matchQ = (st, q) => !q || norm(`${st.nombre} ${st.cr} ${st.plaza || ''}`).includes(q);

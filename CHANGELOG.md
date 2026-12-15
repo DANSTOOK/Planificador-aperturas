@@ -12,6 +12,8 @@ Formato: la sección de cada versión empieza con `## [X.Y.Z] - AAAA-MM-DD`. El 
 - Las fotos y las plantillas siguen guardándose solo en cada equipo.
 - **Mercadeo · Food Venience**: el check list de Food Venience (habilitación de termos y utensilios, recetas de bebidas, máquinas con Caffenio) ahora vive en Mercadeo; el subdepartamento Food Service separado desaparece sin perder avance.
 - **Respaldo diario automático** de la base (1:00 a. m.) en la rama `respaldos`, con los últimos 90 días; se restaura desde Actions → “Restaurar respaldo” eligiendo la fecha.
+- Corregido: a veces la app no se conectaba a la base compartida (quedaba en “Solo en este equipo”). Ahora siempre se conecta, y lo marcado en el equipo que sea más nuevo que la base se sube al reconectar.
+- Al abrir, Tiendas muestra el mes actual si tiene aperturas; si no, el siguiente mes que tenga.
 - Carpeta `supabase/` con el SQL de la base, las plantillas CSV y los scripts de acceso.
 
 ## [1.3.0] - 2026-11-24
