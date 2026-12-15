@@ -13,6 +13,7 @@ Formato: la sección de cada versión empieza con `## [X.Y.Z] - AAAA-MM-DD`. El 
 - **Mercadeo · Food Venience**: el check list de Food Venience (habilitación de termos y utensilios, recetas de bebidas, máquinas con Caffenio) ahora vive en Mercadeo; el subdepartamento Food Service separado desaparece sin perder avance.
 - **Respaldo diario automático** de la base (1:00 a. m.) en la rama `respaldos`, con los últimos 90 días; se restaura desde Actions → “Restaurar respaldo” eligiendo la fecha.
 - Corregido: a veces la app no se conectaba a la base compartida (quedaba en “Solo en este equipo”). Ahora siempre se conecta, y lo marcado en el equipo que sea más nuevo que la base se sube al reconectar.
+- Corregido: un navegador con copia vieja revivía pasos que el equipo había renombrado o borrado (se veían duplicados) y repetía registros de estatus. Ahora solo se junta el avance de pasos que siguen existiendo, y solo lo hecho en ese equipo después de su última sincronización.
 - Al abrir, Tiendas muestra el mes actual si tiene aperturas; si no, el siguiente mes que tenga.
 - Carpeta `supabase/` con el SQL de la base, las plantillas CSV y los scripts de acceso.
 

@@ -19,6 +19,9 @@
   const PK = { tiendas: 'cr', plataformas: 'id', subdepartamentos: 'id', pasos: 'id', actividad: 'id' };
   const PLAT_ORDER = ['mtto', 'adm', 'com', 'ti'];
   const MERGED_KEY = 'ap-sync-merged-' + CFG.url.split('//')[1].split('.')[0];
+  const LAST_KEY = 'ap-sync-last-' + CFG.url.split('//')[1].split('.')[0]; // última vez que este equipo quedó al día con la nube
+  const lastSync = () => { try { return Number(localStorage.getItem(LAST_KEY)) || 0; } catch { return 0; } };
+  const markSynced = () => { try { localStorage.setItem(LAST_KEY, String(Date.now())); } catch { /* sin almacenamiento */ } };
 
   let db = null;          // cliente de Supabase
   let ready = false;      // ya se cargó la base
@@ -105,19 +108,22 @@
     let n = 0;
     for (const lt of local) {
       const rt = remote.find(t => t.cr === lt.cr);
-      if (!rt) { remote.push(lt); n++; continue; } // tienda que solo existía aquí: se sube completa
+      // Solo se sube una tienda que exista solo aquí si la creó esta persona (no las de la base del equipo,
+      // que si no están en la nube es porque alguien las borró)
+      if (!rt) { if (lt.fuente !== 'base') { remote.push(lt); n++; } continue; }
       for (const lp of lt.plataformas) {
         const rp = rt.plataformas.find(p => p.pid === lp.pid);
-        if (!rp) { rt.plataformas.push(lp); n++; continue; }
+        if (!rp) continue; // plataforma quitada en la nube: no se revive
         ['responsable', 'correo', 'telefono', 'ingreso'].forEach(f => { if (!rp[f] && lp[f]) { rp[f] = lp[f]; n++; } });
         for (const ls of lp.subs) {
           const rs = rp.subs.find(s => s.id === ls.id);
-          if (!rs) { rp.subs.push(ls); continue; }
+          if (!rs) continue; // subdepartamento quitado o renombrado en la nube: no se revive
           ['responsable', 'correo', 'telefono'].forEach(f => { if (!rs[f] && ls[f]) { rs[f] = ls[f]; n++; } });
         }
         for (const lk of lp.tasks) {
           const hit = idx.get(key(lt.cr, lp.pid, lk.sub, lk.titulo));
-          if (!hit) { rp.tasks.push(lk); n++; continue; } // paso agregado aquí
+          // Paso que no está en la nube: lo renombraron o lo borraron allá. No se revive (eso duplicaba pasos).
+          if (!hit) continue;
           const rk = hit.k;
           const tocado = lk.estado !== 'pendiente' || lk.historial.length || lk.imagenes.length;
           if (!tocado) continue;
@@ -139,14 +145,16 @@
     const byId = new Map(), byKey = new Map();
     remote.forEach(t => t.plataformas.forEach(p => p.tasks.forEach(k => { byId.set(k.id, k); byKey.set(key(t.cr, p.pid, k.sub, k.titulo), k); })));
     let n = 0;
+    const corte = lastSync(); // solo lo hecho aquí después de la última sincronización
+    if (!corte) return 0;
     for (const lt of local) for (const lp of lt.plataformas) for (const lk of lp.tasks) {
       const rk = byId.get(lk.id) || byKey.get(key(lt.cr, lp.pid, lk.sub, lk.titulo));
       if (!rk) continue;
-      if ((lk.actualizado || 0) > (rk.actualizado || 0) + 1000 && lk.estado !== rk.estado) { rk.estado = lk.estado; rk.actualizado = lk.actualizado; n++; }
+      if ((lk.actualizado || 0) > corte && (lk.actualizado || 0) > (rk.actualizado || 0) + 1000 && lk.estado !== rk.estado) { rk.estado = lk.estado; rk.actualizado = lk.actualizado; n++; }
       const ids = new Set(rk.historial.map(h => h.id));
-      lk.historial.forEach(h => { if (h.id && !ids.has(h.id) && (h.fecha || 0) > (rk.actualizado || 0) - 864e5 * 30) { rk.historial.push(h); n++; } });
+      lk.historial.forEach(h => { if (h.id && !ids.has(h.id) && (h.fecha || 0) > corte) { rk.historial.push(h); n++; } });
       rk.historial.sort((a, b) => a.fecha - b.fecha);
-      if (lk.imagenes.length) rk.imagenes = [...new Set([...rk.imagenes, ...lk.imagenes])];
+      if (lk.imagenes.length && (lk.actualizado || 0) > corte) rk.imagenes = [...new Set([...rk.imagenes, ...lk.imagenes])];
     }
     return n;
   }
@@ -180,6 +188,7 @@
         }
       }
       setEstado('en-linea');
+      markSynced();
     } catch (e) {
       setEstado(navigator.onLine ? 'error' : 'sin-conexion', e);
     } finally {
